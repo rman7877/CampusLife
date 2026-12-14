@@ -132,6 +132,30 @@ class CampusStore extends ChangeNotifier {
           .where((e) => byId(e.number('course'))?.number('term') == activeId)
           .toList();
 
+  double? computedGpaFor(int termId) {
+    var weightedSum = 0.0;
+    var creditsSum = 0;
+    for (final course in coursesFor(termId)) {
+      final raw = course.data['grade'];
+      final grade = raw is num
+          ? raw.toDouble()
+          : double.tryParse(raw?.toString() ?? '');
+      if (grade == null || grade < 0 || grade > 20) continue;
+      final cr = course.number('credits');
+      final weight = cr > 0 ? cr : 1;
+      weightedSum += grade * weight;
+      creditsSum += weight;
+    }
+    if (creditsSum == 0) return null;
+    return weightedSum / creditsSum;
+  }
+
+  double get activeCompletionRate {
+    final list = activities;
+    if (list.isEmpty) return 0;
+    return list.where((a) => a.done).length / list.length;
+  }
+
   int get nextId =>
       items.fold<int>(
         settings['lastId'] as int? ?? 0,

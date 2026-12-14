@@ -585,30 +585,47 @@ class SemestersPage extends StatelessWidget {
                   '${dateLabel(c, active.date('start'))} – ${dateLabel(c, active.date('end'))}',
                 ),
                 Small(
-                  c.tr(
-                    '${c.num(store.courses.length)} درس • ${c.num(activeCredits)} واحد',
-                    '${store.courses.length} courses • $activeCredits credits',
-                  ),
+                  [
+                    c.tr(
+                      '${c.num(store.courses.length)} درس • ${c.num(activeCredits)} واحد',
+                      '${store.courses.length} courses • $activeCredits credits',
+                    ),
+                    if (store.computedGpaFor(store.activeId) != null)
+                      c.tr(
+                        'معدل ${c.num(store.computedGpaFor(store.activeId)!.toStringAsFixed(2))}',
+                        'GPA ${store.computedGpaFor(store.activeId)!.toStringAsFixed(2)}',
+                      ),
+                  ].join(' • '),
                 ),
                 const SizedBox(height: 10),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      if (await confirm(
-                        c,
-                        c.tr('اتمام نیم‌سال', 'Archive semester'),
-                        c.tr(
-                          'فعالیت‌ها در آرشیو همین ترم باقی می‌مانند.',
-                          'All activities will stay in this semester’s archive.',
-                        ),
-                        c.tr('آرشیو', 'Archive'),
-                      )) {
-                        await store.updateSettings({'active': 0});
-                      }
-                    },
-                    child: Text(c.tr('اتمام نیم‌سال', 'Archive semester')),
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    if (store.courses.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () => push(c, const GpaCalculatorPage()),
+                        icon: const Icon(Icons.calculate_outlined, size: 17),
+                        label: Text(c.tr('محاسبه‌گر معدل', 'GPA calculator')),
+                      ),
+                    OutlinedButton(
+                      onPressed: () async {
+                        if (await confirm(
+                          c,
+                          c.tr('اتمام نیم‌سال', 'Archive semester'),
+                          c.tr(
+                            'فعالیت‌ها در آرشیو همین ترم باقی می‌مانند.',
+                            'All activities will stay in this semester’s archive.',
+                          ),
+                          c.tr('آرشیو', 'Archive'),
+                        )) {
+                          await store.updateSettings({'active': 0});
+                        }
+                      },
+                      child: Text(c.tr('اتمام نیم‌سال', 'Archive semester')),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -624,7 +641,10 @@ class SemestersPage extends StatelessWidget {
                 0,
                 (sum, e) => sum + e.number('credits'),
               );
-              final gpa = term.text('gpa');
+              final computedGpa = store.computedGpaFor(term.id);
+              final gpa = computedGpa != null
+                  ? computedGpa.toStringAsFixed(2)
+                  : term.text('gpa');
               return Panel(
                 onTap: () => push(c, _ArchivedTerm(term.id)),
                 child: Column(
@@ -669,6 +689,202 @@ class SemestersPage extends StatelessWidget {
           },
           label: Text(c.tr('ایجاد نیم‌سال جدید', 'Create semester')),
         ),
+      ]),
+    );
+  }
+}
+
+class GpaCalculatorPage extends StatefulWidget {
+  const GpaCalculatorPage({super.key});
+  @override
+  State<GpaCalculatorPage> createState() => _GpaCalculatorPageState();
+}
+
+class _GpaCalculatorPageState extends State<GpaCalculatorPage> {
+  final controllers = <int, TextEditingController>{};
+  bool saving = false;
+
+  @override
+  void dispose() {
+    for (final c in controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  double? _parseGrade(String raw) {
+    final clean = raw
+        .trim()
+        .replaceAllMapped(
+          RegExp('[۰-۹]'),
+          (m) => '${'۰۱۲۳۴۵۶۷۸۹'.indexOf(m[0]!)}',
+        )
+        .replaceAllMapped(
+          RegExp('[٠-٩]'),
+          (m) => '${'٠١٢٣٤٥٦٧٨٩'.indexOf(m[0]!)}',
+        )
+        .replaceAll('٫', '.')
+        .replaceAll(',', '.');
+    if (clean.isEmpty) return null;
+    final val = double.tryParse(clean);
+    if (val == null || val < 0 || val > 20) return null;
+    return val;
+  }
+
+  double? _previewGpa(List<Item> courses) {
+    var sum = 0.0;
+    var credits = 0;
+    for (final course in courses) {
+      final ctrl = controllers[course.id];
+      final grade = ctrl == null
+          ? (course.data['grade'] is num
+                ? (course.data['grade'] as num).toDouble()
+                : null)
+          : _parseGrade(ctrl.text);
+      if (grade == null) continue;
+      final cr = course.number('credits');
+      final w = cr > 0 ? cr : 1;
+      sum += grade * w;
+      credits += w;
+    }
+    if (credits == 0) return null;
+    return sum / credits;
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final store = c.campus;
+    final courses = store.courses;
+    final preview = _previewGpa(courses);
+    return Screen(
+      TopBar(
+        c.tr('محاسبه‌گر معدل ترم', 'Term GPA calculator'),
+        store.byId(store.activeId)?.title(c.fa) ?? '',
+        back: true,
+      ),
+      Body([
+        Panel(
+          color: Color.alphaBlend(c.blue.withValues(alpha: .07), c.card),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Small(c.tr('معدل وزنی پیش‌بینی‌شده', 'Weighted GPA preview')),
+                    Text(
+                      preview == null ? '—' : c.num(preview.toStringAsFixed(2)),
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: c.blue,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              CampusBadge(
+                c.tr(
+                  '${c.num(courses.fold<int>(0, (s, e) => s + e.number('credits')))} واحد',
+                  '${courses.fold<int>(0, (s, e) => s + e.number('credits'))} credits',
+                ),
+                c.blue,
+              ),
+            ],
+          ),
+        ),
+        if (courses.isEmpty)
+          EmptyState(c.tr('درسی در این ترم ثبت نشده است.', 'No active courses.')),
+        for (final course in courses)
+          Panel(
+            child: Row(
+              spacing: 10,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        course.title(c.fa),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Small(
+                        c.tr(
+                          '${c.num(course.number('credits'))} واحد • ${course.text('code')}',
+                          '${course.number('credits')} cr • ${course.text('code')}',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: 96,
+                  child: TextField(
+                    controller: controllers.putIfAbsent(
+                      course.id,
+                      () => TextEditingController(
+                        text: course.data['grade'] is num
+                            ? (course.data['grade'] as num).toString()
+                            : '',
+                      ),
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    textAlign: TextAlign.center,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: c.tr('نمره', 'Grade'),
+                      hintText: '0-20',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (courses.isNotEmpty)
+          FilledButton(
+            onPressed: saving
+                ? null
+                : () async {
+                    for (final course in courses) {
+                      final raw = controllers[course.id]?.text.trim() ?? '';
+                      if (raw.isNotEmpty && _parseGrade(raw) == null) {
+                        message(
+                          c,
+                          c.tr(
+                            'نمرهٔ واردشده باید بین ۰ تا ۲۰ باشد.',
+                            'Grades must be between 0 and 20.',
+                          ),
+                        );
+                        return;
+                      }
+                    }
+                    setState(() => saving = true);
+                    for (final course in courses) {
+                      final grade = _parseGrade(
+                        controllers[course.id]?.text ?? '',
+                      );
+                      final nextData = Map<String, dynamic>.from(course.data);
+                      if (grade == null) {
+                        nextData.remove('grade');
+                      } else {
+                        nextData['grade'] = double.parse(
+                          grade.toStringAsFixed(2),
+                        );
+                      }
+                      await store.put(Item(course.id, course.type, nextData));
+                    }
+                    if (c.mounted) {
+                      message(
+                        c,
+                        c.tr('نمرات و معدل ترم ذخیره شد.', 'Grades saved.'),
+                      );
+                      Navigator.pop(c);
+                    }
+                  },
+            child: Text(c.tr('ذخیره نمرات', 'Save grades')),
+          ),
       ]),
     );
   }

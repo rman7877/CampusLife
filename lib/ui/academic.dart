@@ -77,10 +77,17 @@ class CourseCard extends StatelessWidget {
           if (sessions.isNotEmpty)
             '${weekdayLabel(c, sessions.first.number('weekday'))} ${c.num(timeLabel(sessions.first.number('startMinute')))}',
         ].where((s) => s.isNotEmpty).join(' • '),
-        foot: c.tr(
-          '${c.num(count)} فعالیت • ${course.text('code')}',
-          '$count activities • ${course.text('code')}',
-        ),
+        foot: [
+          c.tr(
+            '${c.num(count)} فعالیت • ${course.text('code')}',
+            '$count activities • ${course.text('code')}',
+          ),
+          if (course.data['grade'] is num)
+            c.tr(
+              'نمره ${c.num((course.data['grade'] as num).toStringAsFixed(2))}',
+              'Grade ${(course.data['grade'] as num).toStringAsFixed(2)}',
+            ),
+        ].join(' • '),
         trailing: CampusBadge(
           c.tr(
             '${c.num(course.number('credits'))} واحد',
@@ -551,6 +558,12 @@ class _CoursePageState extends State<CoursePage> {
               color: courseColor(course),
               title: course.title(c.fa),
               subtitle: course.text('location'),
+              foot: course.data['grade'] is num
+                  ? c.tr(
+                      'نمره ثبت‌شده: ${c.num((course.data['grade'] as num).toStringAsFixed(2))}',
+                      'Recorded grade: ${(course.data['grade'] as num).toStringAsFixed(2)}',
+                    )
+                  : '',
               trailing: CampusBadge(
                 c.tr(
                   '${c.num(course.number('credits'))} واحد',

@@ -126,8 +126,14 @@ class Dashboard extends StatelessWidget {
                 ),
                 _kpi(
                   c,
-                  c.tr('معدل کل', 'Cumulative GPA'),
-                  c.num(store.settings['gpa'] ?? '—'),
+                  store.computedGpaFor(store.activeId) != null
+                      ? c.tr('معدل ترم', 'Term GPA')
+                      : c.tr('معدل کل', 'Cumulative GPA'),
+                  c.num(
+                    store.computedGpaFor(store.activeId)?.toStringAsFixed(2) ??
+                        store.settings['gpa'] ??
+                        '—',
+                  ),
                   const Color(0xff7c3aed),
                 ),
               ],

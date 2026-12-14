@@ -195,6 +195,25 @@ class _ItemEditorState extends State<ItemEditor> {
     }
     switch (type) {
       case 'course':
+        final rawGrade = fields['grade']?.text.trim() ?? '';
+        final normalizedGrade = rawGrade
+            .replaceAllMapped(
+              RegExp('[۰-۹]'),
+              (m) => '${'۰۱۲۳۴۵۶۷۸۹'.indexOf(m[0]!)}',
+            )
+            .replaceAllMapped(
+              RegExp('[٠-٩]'),
+              (m) => '${'٠١٢٣٤٥٦٧٨٩'.indexOf(m[0]!)}',
+            )
+            .replaceAll('٫', '.')
+            .replaceAll(',', '.');
+        final parsedGrade = normalizedGrade.isEmpty
+            ? null
+            : double.tryParse(normalizedGrade);
+        data.remove('grade');
+        if (parsedGrade != null) {
+          data['grade'] = double.parse(parsedGrade.toStringAsFixed(2));
+        }
         data.addAll({
           'term': widget.item?.number('term') ?? store.activeId,
           'credits': credits,
@@ -330,6 +349,49 @@ class _ItemEditorState extends State<ItemEditor> {
               onChanged: (value) => setState(() => credits = value ?? credits),
             ),
             const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TextFormField(
+                controller: fieldController(
+                  'grade',
+                  data['grade'] is num
+                      ? (data['grade'] as num).toString()
+                      : '',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: c.tr(
+                    'نمره (۰ تا ۲۰، اختیاری)',
+                    'Grade (0–20, optional)',
+                  ),
+                ),
+                validator: (value) {
+                  final raw = (value ?? '').trim();
+                  if (raw.isEmpty) return null;
+                  final normalized = raw
+                      .replaceAllMapped(
+                        RegExp('[۰-۹]'),
+                        (m) => '${'۰۱۲۳۴۵۶۷۸۹'.indexOf(m[0]!)}',
+                      )
+                      .replaceAllMapped(
+                        RegExp('[٠-٩]'),
+                        (m) => '${'٠١٢٣٤٥٦٧٨٩'.indexOf(m[0]!)}',
+                      )
+                      .replaceAll('٫', '.')
+                      .replaceAll(',', '.');
+                  final parsed = double.tryParse(normalized);
+                  if (parsed == null || parsed < 0 || parsed > 20) {
+                    return c.tr(
+                      'نمره باید بین ۰ تا ۲۰ باشد.',
+                      'Grade must be between 0 and 20.',
+                    );
+                  }
+                  return null;
+                },
+              ),
+            ),
             Heading(c.tr('رنگ درس', 'Course color')),
             Wrap(
               spacing: 10,
