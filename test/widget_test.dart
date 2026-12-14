@@ -269,4 +269,100 @@ void main() {
       }
     }
   });
+
+  testWidgets('4-digit PIN lock rejects wrong PIN and unlocks on matching PIN', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 700);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    expect(hashPin('1234'), equals(hashPin('1234')));
+    expect(hashPin('1234'), isNot(equals(hashPin('4321'))));
+
+    final store = CampusStore(null, samples(), {
+      ...defaultSettings(),
+      'onboarded': true,
+      'lock': 'pin',
+      'pinHash': hashPin('2580'),
+    });
+    await tester.pumpWidget(CampusApp(store: store, reminders: Reminders()));
+    await tester.pumpAndSettle();
+    expect(find.text('ورود به کمپس‌لایف'), findsOneWidget);
+
+    for (final d in ['۱', '۲', '۳', '۴']) {
+      await tester.tap(find.text(d));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('پین نادرست است. دوباره تلاش کنید.'), findsOneWidget);
+
+    for (final d in ['۲', '۵', '۸', '۰']) {
+      await tester.tap(find.text(d));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('کلاس‌های امروز'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('weighted GPA calculator computes and saves course grades', (
+    tester,
+  ) async {
+    final store = _onboardedStore();
+    await store.put(Item.withData(store.byId(3)!, {'credits': 3, 'grade': 19.0}));
+    await store.put(Item.withData(store.byId(4)!, {'credits': 1, 'grade': 15.0}));
+    expect(store.computedGpaFor(1), closeTo(18.0, 0.001));
+
+    await tester.pumpWidget(CampusApp(store: store, reminders: Reminders()));
+    await tester.pumpAndSettle();
+    expect(find.text('معدل ترم'), findsOneWidget);
+    expect(find.text('۱۸.۰۰'), findsOneWidget);
+
+    await tester.tap(find.text('پروفایل').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مدیریت نیم‌سال‌ها'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('محاسبه‌گر معدل'));
+    await tester.pumpAndSettle();
+    expect(find.text('معدل وزنی پیش‌بینی‌شده'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Pomodoro study timer switches presets and controls cleanly', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 700);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final store = _onboardedStore();
+    await tester.pumpWidget(CampusApp(store: store, reminders: Reminders()));
+    await tester.pumpAndSettle();
+
+    final timerBtn = find.text('تایمر مطالعه');
+    await tester.scrollUntilVisible(
+      timerBtn,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(timerBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('۲۵:۰۰'), findsOneWidget);
+
+    await tester.tap(find.text('۴۵ دقیقه'));
+    await tester.pumpAndSettle();
+    expect(find.text('۴۵:۰۰'), findsOneWidget);
+
+    await tester.tap(find.text('شروع'));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('۴۴:۵۸'), findsOneWidget);
+
+    await tester.tap(find.text('توقف موقت'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بازنشانی'));
+    await tester.pumpAndSettle();
+    expect(find.text('۴۵:۰۰'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
