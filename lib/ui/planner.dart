@@ -270,6 +270,7 @@ class Dashboard extends StatelessWidget {
       Expanded(
         child: Panel(
           padding: const EdgeInsets.all(10),
+          radius: 12,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
             child: Column(
@@ -455,12 +456,19 @@ class _CalendarPageState extends State<CalendarPage> {
               ),
             ),
             Row(
-              spacing: 12,
+              spacing: 10,
               children: [
                 Expanded(
-                  child: DropdownButton<String>(
+                  child: DropdownButtonFormField<String>(
                     isExpanded: true,
-                    value: filter,
+                    initialValue: filter,
+                    decoration: InputDecoration(
+                      labelText: c.tr('نوع فعالیت', 'Activity type'),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                    ),
                     onChanged: (v) => setState(() => filter = v ?? 'all'),
                     items: [
                       DropdownMenuItem(
@@ -482,11 +490,18 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 ),
                 Expanded(
-                  child: DropdownButton<int>(
+                  child: DropdownButtonFormField<int>(
                     isExpanded: true,
-                    value: store.courses.any((e) => e.id == course)
+                    initialValue: store.courses.any((e) => e.id == course)
                         ? course
                         : 0,
+                    decoration: InputDecoration(
+                      labelText: c.tr('درس', 'Course'),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                    ),
                     onChanged: (v) => setState(() => course = v ?? 0),
                     items: [
                       DropdownMenuItem(
@@ -509,6 +524,7 @@ class _CalendarPageState extends State<CalendarPage> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
             Heading(
               c.tr(
                 'برنامهٔ ${dateLabel(c, selected)}',

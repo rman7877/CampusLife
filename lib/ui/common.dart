@@ -250,19 +250,21 @@ class Panel extends StatelessWidget {
     this.onTap,
     this.color,
     this.padding = const EdgeInsets.all(13),
+    this.radius = 14,
     super.key,
   });
   final Widget child;
   final VoidCallback? onTap;
   final Color? color;
   final EdgeInsetsGeometry padding;
+  final double radius;
   @override
   Widget build(BuildContext c) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: Material(
       color: color ?? c.card,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(radius),
         side: BorderSide(color: c.border),
       ),
       clipBehavior: Clip.antiAlias,
