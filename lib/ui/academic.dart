@@ -6,6 +6,7 @@ import '../data/store.dart';
 import 'calendar_grid.dart';
 import 'common.dart';
 import 'editors.dart';
+import 'study_timer.dart';
 
 Color courseColor(Item course) => Color(
   course.number('color') == 0 ? swatches.first : course.number('color'),
@@ -508,6 +509,12 @@ class _CoursePageState extends State<CoursePage> {
         back: true,
         actions: [
           if (active)
+            IconButton(
+              onPressed: () => push(c, StudyTimerPage(courseId: course.id)),
+              icon: const Icon(Icons.timer_outlined, size: 20),
+              tooltip: c.tr('تایمر مطالعه', 'Focus timer'),
+            ),
+          if (active)
             PopupMenuButton<String>(
               tooltip: c.tr('گزینه‌های درس', 'Course options'),
               onSelected: (value) async {
@@ -558,12 +565,18 @@ class _CoursePageState extends State<CoursePage> {
               color: courseColor(course),
               title: course.title(c.fa),
               subtitle: course.text('location'),
-              foot: course.data['grade'] is num
-                  ? c.tr(
-                      'نمره ثبت‌شده: ${c.num((course.data['grade'] as num).toStringAsFixed(2))}',
-                      'Recorded grade: ${(course.data['grade'] as num).toStringAsFixed(2)}',
-                    )
-                  : '',
+              foot: [
+                if (course.data['grade'] is num)
+                  c.tr(
+                    'نمره ثبت‌شده: ${c.num((course.data['grade'] as num).toStringAsFixed(2))}',
+                    'Recorded grade: ${(course.data['grade'] as num).toStringAsFixed(2)}',
+                  ),
+                if (course.number('studyMinutes') > 0)
+                  c.tr(
+                    'مطالعه: ${c.num(course.number('studyMinutes'))} دقیقه',
+                    'Study: ${course.number('studyMinutes')} min',
+                  ),
+              ].join(' • '),
               trailing: CampusBadge(
                 c.tr(
                   '${c.num(course.number('credits'))} واحد',
@@ -894,6 +907,18 @@ class ActivityPage extends StatelessWidget {
         kindLabel(c, item.type),
         back: true,
         actions: [
+          if (editable && item.type != 'event')
+            IconButton(
+              onPressed: () => push(
+                c,
+                StudyTimerPage(
+                  courseId: item.number('course'),
+                  activityId: item.id,
+                ),
+              ),
+              icon: const Icon(Icons.timer_outlined, size: 20),
+              tooltip: c.tr('تایمر مطالعه', 'Focus timer'),
+            ),
           if (editable)
             PopupMenuButton<String>(
               tooltip: c.tr('گزینه‌های فعالیت', 'Activity options'),

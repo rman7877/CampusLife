@@ -5,6 +5,7 @@ import 'academic.dart';
 import 'calendar_grid.dart';
 import 'common.dart';
 import 'editors.dart';
+import 'study_timer.dart';
 
 void quickAdd(BuildContext c, {DateTime? date}) {
   showModalBottomSheet<void>(
@@ -252,19 +253,28 @@ class Dashboard extends StatelessWidget {
                   ),
                 ),
             ],
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.tonalIcon(
-                onPressed: active == null
-                    ? () => navigate(4)
-                    : () => quickAdd(c),
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(
-                  active == null
-                      ? c.tr('مدیریت نیم‌سال‌ها', 'Manage semesters')
-                      : c.tr('ثبت سریع', 'Quick add'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: active == null
+                      ? () => navigate(4)
+                      : () => quickAdd(c),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(
+                    active == null
+                        ? c.tr('مدیریت نیم‌سال‌ها', 'Manage semesters')
+                        : c.tr('ثبت سریع', 'Quick add'),
+                  ),
                 ),
-              ),
+                if (active != null)
+                  OutlinedButton.icon(
+                    onPressed: () => push(c, const StudyTimerPage()),
+                    icon: const Icon(Icons.timer_outlined, size: 18),
+                    label: Text(c.tr('تایمر مطالعه', 'Focus timer')),
+                  ),
+              ],
             ),
           ]),
         ),
