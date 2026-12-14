@@ -13,6 +13,13 @@ class CampusScope extends InheritedNotifier<CampusStore> {
       context.dependOnInheritedWidgetOfExactType<CampusScope>()!.notifier!;
 }
 
+String normalizeQuery(String value) => value
+    .toLowerCase()
+    .replaceAll('ي', 'ی')
+    .replaceAll('ك', 'ک')
+    .replaceAll('\u200c', ' ')
+    .trim();
+
 extension CampusContext on BuildContext {
   CampusStore get campus => CampusScope.of(this);
   bool get fa => campus.fa;

@@ -107,9 +107,9 @@ class _CourseListState extends State<CourseList> {
   Widget build(BuildContext c) {
     final store = c.campus;
     final filtered = store.courses.where((e) {
-      if (!'${e.title(c.fa)} ${e.text('title')} ${e.text('en')} ${e.text('instructor')} ${e.text('code')}'
-          .toLowerCase()
-          .contains(query.toLowerCase())) {
+      if (!normalizeQuery(
+        '${e.title(c.fa)} ${e.text('title')} ${e.text('en')} ${e.text('instructor')} ${e.text('code')}',
+      ).contains(normalizeQuery(query))) {
         return false;
       }
       return switch (filter) {

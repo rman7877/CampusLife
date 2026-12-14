@@ -584,31 +584,45 @@ class _GlobalSearchState extends State<GlobalSearch> {
     'all',
     'assignment',
     'course',
+    'session',
     'project',
     'exam',
     'quiz',
     'event',
   ];
-  String normalize(String v) => v
-      .toLowerCase()
-      .replaceAll('ي', 'ی')
-      .replaceAll('ك', 'ک')
-      .replaceAll('‌', ' ');
+
   @override
   Widget build(BuildContext c) {
-    final items = [...c.campus.courses, ...c.campus.activities]
-        .where(
-          (e) =>
-              (filter == 'all' || e.type == filter) &&
-              normalize(
-                '${e.title(c.fa)} ${e.text('title')} ${e.text('en')} ${e.text('description')} ${e.text('instructor')} ${e.text('code')}',
-              ).contains(normalize(query)),
-        )
+    final store = c.campus;
+    final needle = normalizeQuery(query);
+    final items = [...store.courses, ...store.sessions, ...store.activities]
+        .where((e) {
+          if (filter != 'all' && e.type != filter) return false;
+          if (e.type == 'session') {
+            final course = store.byId(e.number('course'));
+            final day = e.flag('repeat')
+                ? weekdayLabel(c, e.number('weekday'))
+                : dateLabel(c, e.date());
+            final haystack = [
+              course?.title(c.fa) ?? '',
+              course?.text('title') ?? '',
+              course?.text('en') ?? '',
+              course?.text('code') ?? '',
+              course?.text('instructor') ?? '',
+              e.text('location'),
+              day,
+            ].join(' ');
+            return normalizeQuery(haystack).contains(needle);
+          }
+          return normalizeQuery(
+            '${e.title(c.fa)} ${e.text('title')} ${e.text('en')} ${e.text('description')} ${e.text('instructor')} ${e.text('code')} ${e.text('location')}',
+          ).contains(needle);
+        })
         .toList();
     return Screen(
       TopBar(
         c.tr('جستجوی سراسری', 'Global search'),
-        c.tr('دروس، تمرین‌ها و آزمون‌ها', 'Courses, assignments and exams'),
+        c.tr('دروس، کلاس‌ها، تمرین‌ها و آزمون‌ها', 'Courses, classes, assignments and exams'),
         back: true,
       ),
       Body([
@@ -635,34 +649,60 @@ class _GlobalSearchState extends State<GlobalSearch> {
             icon: Icons.search,
           ),
         for (final item in items)
-          Panel(
-            onTap: () => push(
-              c,
-              item.type == 'course'
-                  ? CoursePage(item.id)
-                  : ActivityPage(item.id),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.title(c.fa),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      Small(
-                        item.type == 'course'
-                            ? item.text('code')
-                            : dateLabel(c, item.deadline),
-                      ),
-                    ],
-                  ),
+          Builder(
+            builder: (context) {
+              final isSession = item.type == 'session';
+              final sessionCourse = isSession
+                  ? store.byId(item.number('course'))
+                  : null;
+              final title = isSession
+                  ? (sessionCourse?.title(c.fa) ?? kindLabel(c, 'session'))
+                  : item.title(c.fa);
+              final subtitle = isSession
+                  ? [
+                      item.flag('repeat')
+                          ? weekdayLabel(c, item.number('weekday'))
+                          : dateLabel(c, item.date()),
+                      c.num(timeLabel(item.number('startMinute'))),
+                      if (item.text('location').isNotEmpty)
+                        item.text('location'),
+                    ].join(' • ')
+                  : (item.type == 'course'
+                        ? item.text('code')
+                        : dateLabel(c, item.deadline));
+              return Panel(
+                onTap: () => push(
+                  c,
+                  item.type == 'course'
+                      ? CoursePage(item.id)
+                      : isSession
+                      ? CoursePage(item.number('course'))
+                      : ActivityPage(item.id),
                 ),
-                CampusBadge(kindLabel(c, item.type), kindColor(item.type)),
-              ],
-            ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Small(subtitle),
+                        ],
+                      ),
+                    ),
+                    CampusBadge(
+                      kindLabel(c, item.type),
+                      isSession && sessionCourse != null
+                          ? courseColor(sessionCourse)
+                          : kindColor(item.type),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
       ]),
     );
