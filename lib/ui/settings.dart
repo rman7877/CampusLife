@@ -480,21 +480,25 @@ class SemestersPage extends StatelessWidget {
                     '${store.courses.length} courses • $activeCredits credits',
                   ),
                 ),
-                OutlinedButton(
-                  onPressed: () async {
-                    if (await confirm(
-                      c,
-                      c.tr('اتمام نیم‌سال', 'Archive semester'),
-                      c.tr(
-                        'فعالیت‌ها در آرشیو همین ترم باقی می‌مانند.',
-                        'All activities will stay in this semester’s archive.',
-                      ),
-                      c.tr('آرشیو', 'Archive'),
-                    )) {
-                      await store.updateSettings({'active': 0});
-                    }
-                  },
-                  child: Text(c.tr('اتمام نیم‌سال', 'Archive semester')),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      if (await confirm(
+                        c,
+                        c.tr('اتمام نیم‌سال', 'Archive semester'),
+                        c.tr(
+                          'فعالیت‌ها در آرشیو همین ترم باقی می‌مانند.',
+                          'All activities will stay in this semester’s archive.',
+                        ),
+                        c.tr('آرشیو', 'Archive'),
+                      )) {
+                        await store.updateSettings({'active': 0});
+                      }
+                    },
+                    child: Text(c.tr('اتمام نیم‌سال', 'Archive semester')),
+                  ),
                 ),
               ],
             ),

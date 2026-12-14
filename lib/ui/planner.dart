@@ -90,7 +90,7 @@ class Dashboard extends StatelessWidget {
         TopBar(
           c.tr('سلام، $name', 'Welcome, $name'),
           [
-            weekdayLabel(c, now.weekday),
+            if (c.fa) weekdayLabel(c, now.weekday),
             dateLabel(c, now, year: true),
             if (active != null) active.title(c.fa),
           ].join(' • '),
