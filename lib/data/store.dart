@@ -30,8 +30,11 @@ class Item {
     if (number('extended') != 0) return 'extended';
     if (list('checks').any((v) => v['done'] == true) ||
         number('prep') > 0 ||
-        list('phases')
-            .any((p) => (p['checks'] as List).any((v) => v['done'] == true))) {
+        list('phases').any(
+          (p) =>
+              p['done'] == true ||
+              (p['checks'] as List? ?? []).any((v) => v['done'] == true),
+        )) {
       return 'doing';
     }
     return 'new';
@@ -241,7 +244,9 @@ Json defaultSettings() => {
   'nameEn': 'Arman Ghanavati',
   'student': '403106498',
   'major': 'مهندسی کامپیوتر',
+  'majorEn': 'Computer Engineering',
   'faculty': 'دانشکده مهندسی کامپیوتر',
+  'facultyEn': 'Department of Computer Engineering',
   'gpa': '18.45',
   'notifications': true,
   'minutes': 60,
