@@ -42,6 +42,19 @@ void quickAdd(BuildContext c, {DateTime? date}) {
   );
 }
 
+String countdownLabel(BuildContext c, DateTime deadline) {
+  final today = dayOnly(DateTime.now());
+  final target = dayOnly(deadline);
+  final days = target.difference(today).inDays;
+  if (days < 0) {
+    final late = -days;
+    return c.tr('${c.num(late)} روز تأخیر', '$late days overdue');
+  }
+  if (days == 0) return c.tr('امروز', 'Today');
+  if (days == 1) return c.tr('فردا', 'Tomorrow');
+  return c.tr('${c.num(days)} روز مانده', '$days days left');
+}
+
 class Dashboard extends StatelessWidget {
   const Dashboard(this.navigate, {super.key});
   final ValueChanged<int> navigate;
@@ -119,6 +132,53 @@ class Dashboard extends StatelessWidget {
                 ),
               ],
             ),
+            if (active != null &&
+                store.courses.isEmpty &&
+                store.activities.isEmpty)
+              Panel(
+                color: Color.alphaBlend(c.blue.withValues(alpha: .07), c.card),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.tr(
+                        'شروع ترم جدید در کمپس‌لایف',
+                        'Get started with your semester',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Small(
+                      c.tr(
+                        'برای دیدن برنامهٔ هفتگی و مهلت‌ها، اولین درس یا رویداد خود را ثبت کنید.',
+                        'Add your first course or event to organize classes and deadlines.',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: () => editItem(c, 'course'),
+                          icon: const Icon(Icons.add, size: 17),
+                          label: Text(
+                            c.tr('افزودن اولین درس', 'Add first course'),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => editItem(c, 'event'),
+                          icon: const Icon(Icons.event_outlined, size: 17),
+                          label: Text(c.tr('ثبت رویداد', 'Add event')),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             Heading(
               c.tr('کلاس‌های امروز', 'Today’s timetable'),
               action: c.tr('مشاهده برنامه', 'Full schedule'),
@@ -140,38 +200,52 @@ class Dashboard extends StatelessWidget {
                 c.tr('تمرین یا پروژهٔ فعالی ندارید.', 'No pending work.'),
               ),
             for (final item in due.take(2)) ActivityCard(item),
-            for (final item in important.take(2))
-              Panel(
-                onTap: () => push(c, ActivityPage(item.id)),
-                color: Color.alphaBlend(
-                  kindColor(item.type).withValues(alpha: .07),
-                  c.card,
-                ),
-                child: Row(
-                  spacing: 9,
-                  children: [
-                    Icon(kindIcons[item.type], color: kindColor(item.type)),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.title(c.fa),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Small(
-                            [
-                              dateLabel(c, item.deadline),
-                              if (item.text('location').isNotEmpty)
-                                item.text('location'),
-                            ].join(' • '),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+            if (important.isNotEmpty) ...[
+              Heading(
+                c.tr(
+                  'امتحان‌ها و رویدادهای نزدیک',
+                  'Upcoming exams & events',
                 ),
               ),
+              for (final item in important.take(2))
+                Panel(
+                  onTap: () => push(c, ActivityPage(item.id)),
+                  color: Color.alphaBlend(
+                    kindColor(item.type).withValues(alpha: .07),
+                    c.card,
+                  ),
+                  child: Row(
+                    spacing: 9,
+                    children: [
+                      Icon(kindIcons[item.type], color: kindColor(item.type)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title(c.fa),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Small(
+                              [
+                                dateLabel(c, item.deadline),
+                                if (item.text('location').isNotEmpty)
+                                  item.text('location'),
+                              ].join(' • '),
+                            ),
+                          ],
+                        ),
+                      ),
+                      CampusBadge(
+                        countdownLabel(c, item.deadline),
+                        kindColor(item.type),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton.tonalIcon(
@@ -599,12 +673,26 @@ class NotificationCenter extends StatelessWidget {
   const NotificationCenter({super.key});
   @override
   Widget build(BuildContext c) {
+    final store = c.campus;
+    final now = DateTime.now();
+    final nowMinute = now.hour * 60 + now.minute;
+    final todaySessions =
+        store.sessions
+            .where(
+              (s) =>
+                  sessionOn(s, now) && s.number('endMinute') >= nowMinute,
+            )
+            .toList()
+          ..sort(
+            (a, b) =>
+                a.number('startMinute').compareTo(b.number('startMinute')),
+          );
     final reminders =
-        c.campus.activities
+        store.activities
             .where(
               (i) =>
                   !i.done &&
-                  (i.flag('reminder') || i.deadline.isAfter(DateTime.now())),
+                  (i.flag('reminder') || i.deadline.isAfter(now)),
             )
             .toList()
           ..sort((a, b) => a.deadline.compareTo(b.deadline));
@@ -615,24 +703,67 @@ class NotificationCenter extends StatelessWidget {
         back: true,
       ),
       Body([
-        if (reminders.isEmpty)
+        if (todaySessions.isEmpty && reminders.isEmpty)
           EmptyState(
             c.tr('یادآوری برای نمایش وجود ندارد.', 'No reminders to show.'),
             icon: Icons.notifications_none,
           ),
-        for (final item in reminders)
-          Panel(
-            onTap: () => push(c, ActivityPage(item.id)),
-            child: MarkedRow(
-              color: kindColor(item.type),
-              title: item.title(c.fa),
-              subtitle: kindLabel(c, item.type),
-              trailing: CampusBadge(
-                dateLabel(c, item.deadline),
-                kindColor(item.type),
+        if (todaySessions.isNotEmpty) ...[
+          Heading(c.tr('کلاس‌های پیش‌روی امروز', 'Upcoming classes today')),
+          for (final s in todaySessions)
+            Builder(
+              builder: (context) {
+                final course = store.byId(s.number('course'));
+                if (course == null) return const SizedBox.shrink();
+                return Panel(
+                  onTap: () => push(c, CoursePage(course.id)),
+                  child: MarkedRow(
+                    color: courseColor(course),
+                    title: course.title(c.fa),
+                    subtitle: [
+                      s.text('location'),
+                      course.text('instructor'),
+                    ].where((x) => x.isNotEmpty).join(' • '),
+                    trailing: CampusBadge(
+                      c.num(timeLabel(s.number('startMinute'))),
+                      courseColor(course),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+        if (reminders.isNotEmpty) ...[
+          Heading(c.tr('موعدها و یادآورهای فعال', 'Upcoming reminders')),
+          for (final item in reminders)
+            Panel(
+              onTap: () => push(c, ActivityPage(item.id)),
+              child: MarkedRow(
+                color: kindColor(item.type),
+                title: item.title(c.fa),
+                subtitle: [
+                  kindLabel(c, item.type),
+                  dateLabel(c, item.deadline),
+                ].join(' • '),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    if (item.flag('reminder'))
+                      Icon(
+                        Icons.notifications_active_outlined,
+                        size: 16,
+                        color: c.blue,
+                      ),
+                    CampusBadge(
+                      countdownLabel(c, item.deadline),
+                      kindColor(item.type),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+        ],
       ]),
     );
   }
