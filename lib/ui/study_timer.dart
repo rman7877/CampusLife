@@ -212,6 +212,8 @@ class _StudyTimerPageState extends State<StudyTimerPage> {
                           Small(
                             running
                                 ? c.tr('در حال تمرکز...', 'Focusing...')
+                                : elapsedSeconds > 0
+                                ? c.tr('متوقف شده', 'Paused')
                                 : c.tr('آماده شروع', 'Ready'),
                           ),
                         ],

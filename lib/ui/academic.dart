@@ -18,11 +18,13 @@ class MarkedRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.foot = '',
+    this.footColor,
     this.trailing,
     super.key,
   });
   final Color color;
   final String title, subtitle, foot;
+  final Color? footColor;
   final Widget? trailing;
   @override
   Widget build(BuildContext c) => Row(
@@ -47,7 +49,7 @@ class MarkedRow extends StatelessWidget {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             ),
             Small(subtitle),
-            if (foot.isNotEmpty) Small(foot, color: c.blue),
+            if (foot.isNotEmpty) Small(foot, color: footColor ?? c.blue),
           ],
         ),
       ),
@@ -256,6 +258,7 @@ class SessionCard extends StatelessWidget {
           course.text('instructor'),
         ].where((s) => s.isNotEmpty).join(' • '),
         foot: conflict ? c.tr('تداخل زمانی', 'Schedule conflict') : '',
+        footColor: conflict ? Theme.of(c).colorScheme.error : null,
         trailing: CampusBadge(
           short ? start : '$start – $end',
           conflict ? Theme.of(c).colorScheme.error : courseColor(course),
@@ -771,7 +774,13 @@ class _ExtensionSheet extends StatefulWidget {
 class _ExtensionSheetState extends State<_ExtensionSheet> {
   final reason = TextEditingController();
   late DateTime current = widget.item.deadline;
-  late DateTime date = daysFrom(current, 1);
+  late DateTime date = DateTime(
+    current.year,
+    current.month,
+    current.day + 1,
+    current.hour,
+    current.minute,
+  );
   @override
   void dispose() {
     reason.dispose();
