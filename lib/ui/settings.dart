@@ -26,6 +26,7 @@ class ProfilePage extends StatelessWidget {
       'system',
     ].indexOf(p['theme'] as String? ?? 'light');
     final lock = p['lock'] as String? ?? 'off';
+    final faculty = (p[c.fa ? 'faculty' : 'facultyEn'] as String? ?? '').trim();
     return Column(
       children: [
         TopBar(
@@ -64,6 +65,7 @@ class ProfilePage extends StatelessWidget {
                         Small(
                           '${c.fa ? (p['major'] ?? '') : (p['majorEn'] ?? 'Computer Engineering')} • ${c.tr('معدل', 'GPA')} ${c.num(p['gpa'] ?? '—')}',
                         ),
+                        if (faculty.isNotEmpty) Small(faculty),
                         if ((p['student'] as String? ?? '').isNotEmpty)
                           Small(
                             c.tr(
@@ -312,7 +314,8 @@ class _EditProfileState extends State<EditProfile> {
       'nameEn': c.tr('نام انگلیسی', 'English name'),
       'major': c.tr('رشته', 'Major (Persian)'),
       'majorEn': c.tr('رشته به انگلیسی', 'Major (English)'),
-      'faculty': c.tr('دانشکده', 'Faculty'),
+      'faculty': c.tr('دانشکده', 'Faculty (Persian)'),
+      'facultyEn': c.tr('دانشکده به انگلیسی', 'Faculty (English)'),
       'student': c.tr('شمارهٔ دانشجویی', 'Student ID'),
       'gpa': c.tr('معدل', 'GPA'),
     };
@@ -436,6 +439,10 @@ class SemestersPage extends StatelessWidget {
   Widget build(BuildContext c) {
     final store = c.campus;
     final active = store.byId(store.activeId);
+    final activeCredits = store.courses.fold<int>(
+      0,
+      (sum, e) => sum + e.number('credits'),
+    );
     final archived = store
         .of('semester')
         .where((s) => s.id != store.activeId)
@@ -469,8 +476,8 @@ class SemestersPage extends StatelessWidget {
                 ),
                 Small(
                   c.tr(
-                    '${c.num(store.courses.length)} درس فعال',
-                    '${store.courses.length} active courses',
+                    '${c.num(store.courses.length)} درس • ${c.num(activeCredits)} واحد',
+                    '${store.courses.length} courses • $activeCredits credits',
                   ),
                 ),
                 OutlinedButton(
@@ -496,23 +503,39 @@ class SemestersPage extends StatelessWidget {
         if (archived.isEmpty)
           EmptyState(c.tr('ترم آرشیوشده‌ای نیست.', 'No archived semesters.')),
         for (final term in archived)
-          Panel(
-            onTap: () => push(c, _ArchivedTerm(term.id)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  term.title(c.fa),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+          Builder(
+            builder: (context) {
+              final termCourses = store.coursesFor(term.id);
+              final termCredits = termCourses.fold<int>(
+                0,
+                (sum, e) => sum + e.number('credits'),
+              );
+              final gpa = term.text('gpa');
+              return Panel(
+                onTap: () => push(c, _ArchivedTerm(term.id)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      term.title(c.fa),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Small(
+                      [
+                        if (gpa.isNotEmpty)
+                          c.tr('معدل ${c.num(gpa)}', 'GPA $gpa'),
+                        if (termCourses.isNotEmpty)
+                          c.tr(
+                            '${c.num(termCourses.length)} درس • ${c.num(termCredits)} واحد',
+                            '${termCourses.length} courses • $termCredits cr',
+                          ),
+                        dateLabel(c, term.date('end')),
+                      ].join(' • '),
+                    ),
+                  ],
                 ),
-                Small(
-                  c.tr(
-                    '${c.num(store.coursesFor(term.id).length)} درس • ${dateLabel(c, term.date('end'))}',
-                    '${store.coursesFor(term.id).length} courses • ${dateLabel(c, term.date('end'))}',
-                  ),
-                ),
-              ],
-            ),
+              );
+            },
           ),
         FilledButton.tonalIcon(
           icon: const Icon(Icons.add),
@@ -632,6 +655,18 @@ class BackupPage extends StatelessWidget {
   Widget build(BuildContext c) {
     final store = c.campus;
     final bytes = Uint8List.fromList(utf8.encode(store.export()));
+    final courseCount = store.of('course').length;
+    final activityCount = store.items
+        .where(
+          (i) => [
+            'assignment',
+            'project',
+            'exam',
+            'quiz',
+            'event',
+          ].contains(i.type),
+        )
+        .length;
     return Screen(
       TopBar(
         c.tr('مدیریت داده‌ها', 'Data management'),
@@ -672,8 +707,8 @@ class BackupPage extends StatelessWidget {
               Heading(c.tr('وضعیت حافظه', 'Storage')),
               Small(
                 c.tr(
-                  '${c.num(store.items.length)} رکورد • ${c.num((bytes.length / 1024).toStringAsFixed(1))} کیلوبایت در خروجی',
-                  '${store.items.length} records • ${(bytes.length / 1024).toStringAsFixed(1)} KB export',
+                  '${c.num(courseCount)} درس • ${c.num(activityCount)} فعالیت • ${c.num(store.items.length)} رکورد کل (${c.num((bytes.length / 1024).toStringAsFixed(1))} کیلوبایت)',
+                  '$courseCount courses • $activityCount activities • ${store.items.length} records (${(bytes.length / 1024).toStringAsFixed(1)} KB)',
                 ),
               ),
             ],
