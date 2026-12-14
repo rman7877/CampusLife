@@ -545,6 +545,7 @@ class AssignmentPanel extends StatelessWidget {
   Widget build(BuildContext c) {
     final checks = item.list('checks');
     final count = checks.where((x) => x['done'] == true).length;
+    final createdAt = item.number('createdAt');
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -578,8 +579,15 @@ class AssignmentPanel extends StatelessWidget {
                   'Original due  ${dateLabel(c, item.date())}',
                 ),
               ),
+              if (createdAt != 0)
+                Small(
+                  c.tr(
+                    'تعریف: ${dateLabel(c, DateTime.fromMillisecondsSinceEpoch(createdAt))}',
+                    'Created: ${dateLabel(c, DateTime.fromMillisecondsSinceEpoch(createdAt))}',
+                  ),
+                ),
               CampusBadge(
-                item.number('extended') != 0
+                item.status == 'extended'
                     ? c.tr(
                         'تمدید تا ${dateLabel(c, item.deadline)}',
                         'Extended to ${dateLabel(c, item.deadline)}',
@@ -597,6 +605,12 @@ class AssignmentPanel extends StatelessWidget {
                 'Checklist ($count of ${checks.length})',
               ),
             ),
+            const SizedBox(height: 5),
+            LinearProgressIndicator(
+              value: count / checks.length,
+              borderRadius: BorderRadius.circular(5),
+              minHeight: 5,
+            ),
             for (var index = 0; index < checks.length; index++)
               CheckboxListTile(
                 dense: true,
@@ -612,14 +626,30 @@ class AssignmentPanel extends StatelessWidget {
                       },
               ),
           ],
-          if (editable)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: OutlinedButton(
-                onPressed: () => extendDeadline(c, item),
-                child: Text(c.tr('تمدید مهلت', 'Extend deadline')),
-              ),
+          if (editable) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.end,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      c.campus.put(Item.withData(item, {'done': !item.done})),
+                  icon: Icon(item.done ? Icons.replay : Icons.check, size: 16),
+                  label: Text(
+                    item.done
+                        ? c.tr('بازگشایی', 'Reopen')
+                        : c.tr('تکمیل', 'Complete'),
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () => extendDeadline(c, item),
+                  child: Text(c.tr('تمدید مهلت', 'Extend deadline')),
+                ),
+              ],
             ),
+          ],
         ],
       ),
     );
@@ -631,7 +661,7 @@ Future<void> extendDeadline(BuildContext c, Item item) async {
     context: c,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (_) => _ExtensionSheet(item.deadline),
+    builder: (_) => _ExtensionSheet(item),
   );
   if (result == null || !c.mounted) return;
   final value = result.date.millisecondsSinceEpoch;
@@ -650,15 +680,16 @@ Future<void> extendDeadline(BuildContext c, Item item) async {
 }
 
 class _ExtensionSheet extends StatefulWidget {
-  const _ExtensionSheet(this.original);
-  final DateTime original;
+  const _ExtensionSheet(this.item);
+  final Item item;
   @override
   State<_ExtensionSheet> createState() => _ExtensionSheetState();
 }
 
 class _ExtensionSheetState extends State<_ExtensionSheet> {
   final reason = TextEditingController();
-  late DateTime date = daysFrom(widget.original, 1);
+  late DateTime current = widget.item.deadline;
+  late DateTime date = daysFrom(current, 1);
   @override
   void dispose() {
     reason.dispose();
@@ -667,13 +698,8 @@ class _ExtensionSheetState extends State<_ExtensionSheet> {
 
   @override
   Widget build(BuildContext c) {
-    final due = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      widget.original.hour,
-      widget.original.minute,
-    );
+    final original = widget.item.date();
+    final due = DateTime(date.year, date.month, date.day, date.hour, date.minute);
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
@@ -686,19 +712,69 @@ class _ExtensionSheetState extends State<_ExtensionSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Heading(c.tr('تمدید مهلت تحویل', 'Extend deadline')),
+            Text(
+              widget.item.title(c.fa),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
             Small(
               c.tr(
-                'موعد فعلی: ${dateLabel(c, widget.original, year: true)}',
-                'Current due: ${dateLabel(c, widget.original, year: true)}',
+                'مهلت اولیه: ${dateLabel(c, original, year: true)} • ${c.num(timeLabel(original.hour * 60 + original.minute))}',
+                'Original due: ${dateLabel(c, original, year: true)} • ${timeLabel(original.hour * 60 + original.minute)}',
               ),
             ),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.event_outlined),
-              label: Text(dateLabel(c, date, year: true)),
-              onPressed: () async {
-                final result = await pickDay(c, date);
-                if (result != null && mounted) setState(() => date = result);
-              },
+            if (widget.item.number('extended') != 0)
+              Small(
+                c.tr(
+                  'موعد فعلی: ${dateLabel(c, current, year: true)} • ${c.num(timeLabel(current.hour * 60 + current.minute))}',
+                  'Current due: ${dateLabel(c, current, year: true)} • ${timeLabel(current.hour * 60 + current.minute)}',
+                ),
+              ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.event_outlined, size: 18),
+                  label: Text(dateLabel(c, date, year: true)),
+                  onPressed: () async {
+                    final result = await pickDay(c, date);
+                    if (result != null && mounted) {
+                      setState(
+                        () => date = DateTime(
+                          result.year,
+                          result.month,
+                          result.day,
+                          date.hour,
+                          date.minute,
+                        ),
+                      );
+                    }
+                  },
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.schedule, size: 18),
+                  label: Text(c.num(timeLabel(date.hour * 60 + date.minute))),
+                  onPressed: () async {
+                    final picked = await showTimePicker(
+                      context: c,
+                      initialTime: TimeOfDay.fromDateTime(date),
+                    );
+                    if (picked != null && mounted) {
+                      setState(
+                        () => date = DateTime(
+                          date.year,
+                          date.month,
+                          date.day,
+                          picked.hour,
+                          picked.minute,
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             TextField(
@@ -709,7 +785,7 @@ class _ExtensionSheetState extends State<_ExtensionSheet> {
             ),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: due.isAfter(widget.original)
+              onPressed: due.isAfter(current)
                   ? () => Navigator.pop(c, (
                       date: due,
                       reason: reason.text.trim(),
