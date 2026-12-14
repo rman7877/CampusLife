@@ -4,6 +4,7 @@ import 'package:campus_life/main.dart';
 import 'package:campus_life/ui/calendar_grid.dart';
 import 'package:campus_life/ui/common.dart';
 import 'package:campus_life/ui/planner.dart';
+import 'package:campus_life/ui/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -365,4 +366,43 @@ void main() {
     expect(find.text('۴۵:۰۰'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'enabling 4-digit PIN from profile dialog saves cleanly without assertion errors',
+    (tester) async {
+      final store = _onboardedStore();
+      await tester.pumpWidget(CampusApp(store: store, reminders: Reminders()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('پروفایل').last);
+      await tester.pumpAndSettle();
+
+      final pinRow = find.text('قفل با پین ۴ رقمی');
+      await tester.scrollUntilVisible(
+        pinRow,
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ProfilePage),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(pinRow);
+      await tester.pumpAndSettle();
+
+      final dialogFields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      expect(dialogFields, findsNWidgets(2));
+      await tester.enterText(dialogFields.at(0), '2580');
+      await tester.enterText(dialogFields.at(1), '2580');
+      await tester.tap(find.text('ذخیره'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(store.settings['lock'], 'pin');
+      expect(store.settings['pinHash'], hashPin('2580'));
+    },
+  );
 }

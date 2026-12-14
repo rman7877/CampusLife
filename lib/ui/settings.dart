@@ -293,86 +293,10 @@ class ProfilePage extends StatelessWidget {
     },
   );
 
-  Future<String?> _pickPin(BuildContext c) async {
-    final first = TextEditingController();
-    final confirmPin = TextEditingController();
-    String? error;
-    final result = await showDialog<String>(
-      context: c,
-      builder: (dialog) => StatefulBuilder(
-        builder: (d, setDialogState) => AlertDialog(
-          title: Text(c.tr('تنظیم پین ۴ رقمی', 'Set 4-digit PIN')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: first,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-                decoration: InputDecoration(
-                  labelText: c.tr('پین ۴ رقمی', '4-digit PIN'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: confirmPin,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-                decoration: InputDecoration(
-                  labelText: c.tr('تکرار پین', 'Confirm PIN'),
-                ),
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Small(
-                    error!,
-                    color: Theme.of(d).colorScheme.error,
-                  ),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog),
-              child: Text(c.tr('انصراف', 'Cancel')),
-            ),
-            FilledButton(
-              onPressed: () {
-                final a = first.text.trim();
-                final b = confirmPin.text.trim();
-                if (!RegExp(r'^\d{4}$').hasMatch(a)) {
-                  setDialogState(
-                    () => error = c.tr(
-                      'پین باید دقیقاً ۴ رقم باشد.',
-                      'PIN must be 4 digits.',
-                    ),
-                  );
-                  return;
-                }
-                if (a != b) {
-                  setDialogState(
-                    () => error = c.tr(
-                      'پین‌ها با هم مطابقت ندارند.',
-                      'PINs do not match.',
-                    ),
-                  );
-                  return;
-                }
-                Navigator.pop(dialog, a);
-              },
-              child: Text(c.tr('ذخیره', 'Save')),
-            ),
-          ],
-        ),
-      ),
-    );
-    first.dispose();
-    confirmPin.dispose();
-    return result;
-  }
+  Future<String?> _pickPin(BuildContext c) => showDialog<String>(
+    context: c,
+    builder: (_) => const _PinSetupDialog(),
+  );
 
   Widget _option(
     BuildContext c,
@@ -1131,4 +1055,106 @@ class BackupPage extends StatelessWidget {
       ]),
     );
   }
+}
+
+class _PinSetupDialog extends StatefulWidget {
+  const _PinSetupDialog();
+
+  @override
+  State<_PinSetupDialog> createState() => _PinSetupDialogState();
+}
+
+class _PinSetupDialogState extends State<_PinSetupDialog> {
+  final first = TextEditingController();
+  final confirmPin = TextEditingController();
+  String? error;
+
+  @override
+  void dispose() {
+    first.dispose();
+    confirmPin.dispose();
+    super.dispose();
+  }
+
+  String _asciiDigits(String raw) => raw
+      .trim()
+      .replaceAllMapped(
+        RegExp('[۰-۹]'),
+        (m) => '${'۰۱۲۳۴۵۶۷۸۹'.indexOf(m[0]!)}',
+      )
+      .replaceAllMapped(
+        RegExp('[٠-٩]'),
+        (m) => '${'٠١٢٣٤٥٦٧٨٩'.indexOf(m[0]!)}',
+      );
+
+  @override
+  Widget build(BuildContext c) => AlertDialog(
+    title: Text(c.tr('تنظیم پین ۴ رقمی', 'Set 4-digit PIN')),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: first,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 4,
+            decoration: InputDecoration(
+              labelText: c.tr('پین ۴ رقمی', '4-digit PIN'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: confirmPin,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 4,
+            decoration: InputDecoration(
+              labelText: c.tr('تکرار پین', 'Confirm PIN'),
+            ),
+          ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Small(
+                error!,
+                color: Theme.of(c).colorScheme.error,
+              ),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(c),
+        child: Text(c.tr('انصراف', 'Cancel')),
+      ),
+      FilledButton(
+        onPressed: () {
+          final a = _asciiDigits(first.text);
+          final b = _asciiDigits(confirmPin.text);
+          if (!RegExp(r'^\d{4}$').hasMatch(a)) {
+            setState(
+              () => error = c.tr(
+                'پین باید دقیقاً ۴ رقم باشد.',
+                'PIN must be 4 digits.',
+              ),
+            );
+            return;
+          }
+          if (a != b) {
+            setState(
+              () => error = c.tr(
+                'پین‌ها با هم مطابقت ندارند.',
+                'PINs do not match.',
+              ),
+            );
+            return;
+          }
+          Navigator.pop(c, a);
+        },
+        child: Text(c.tr('ذخیره', 'Save')),
+      ),
+    ],
+  );
 }
