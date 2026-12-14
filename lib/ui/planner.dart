@@ -343,19 +343,20 @@ class _CalendarPageState extends State<CalendarPage> {
         semester != null &&
         !day.isBefore(dayOnly(semester.date('start'))) &&
         !day.isAfter(dayOnly(semester.date('end')));
-    if (inTerm) {
-      for (final s in store.sessions.where(
-        (s) => match(s) && sessionOn(s, day),
-      )) {
-        final e = store.byId(s.number('course'));
-        final min = s.number('startMinute');
-        result.add((
-          item: s,
-          date: DateTime(day.year, day.month, day.day, min ~/ 60, min % 60),
-          title: e?.title(c.fa) ?? '',
-          detail: s.text('location'),
-        ));
-      }
+    for (final s in store.sessions.where(
+      (s) =>
+          match(s) &&
+          sessionOn(s, day) &&
+          (!s.flag('repeat') || inTerm),
+    )) {
+      final e = store.byId(s.number('course'));
+      final min = s.number('startMinute');
+      result.add((
+        item: s,
+        date: DateTime(day.year, day.month, day.day, min ~/ 60, min % 60),
+        title: e?.title(c.fa) ?? '',
+        detail: s.text('location'),
+      ));
     }
     result.sort((a, b) => a.date.compareTo(b.date));
     return result;
@@ -399,7 +400,7 @@ class _CalendarPageState extends State<CalendarPage> {
                       Expanded(
                         child: MonthHeader(
                           week
-                              ? dateLabel(c, start, year: true)
+                              ? '${dateLabel(c, start)} – ${dateLabel(c, daysFrom(start, 6), year: true)}'
                               : monthTitle(c, start),
                           previous: () => setState(() {
                             if (week) {
