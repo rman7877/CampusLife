@@ -8,6 +8,21 @@ typedef Json = Map<String, dynamic>;
 const kinds = ['assignment', 'project', 'exam', 'quiz', 'event'];
 const swatches = [0xff2563eb, 0xff7c3aed, 0xff0d9488, 0xffdb762a, 0xffdb2777];
 
+String hashPin(String pin) {
+  int fnv32(String input) {
+    var h = 0x811c9dc5;
+    for (final b in utf8.encode(input)) {
+      h ^= b;
+      h = (h * 0x01000193) & 0xffffffff;
+    }
+    return h;
+  }
+
+  final a = fnv32('campuslife:$pin').toRadixString(16).padLeft(8, '0');
+  final b = fnv32('$pin:403106498').toRadixString(16).padLeft(8, '0');
+  return '$a$b';
+}
+
 class Item {
   Item(this.id, this.type, this.data);
   final int id;
@@ -184,7 +199,9 @@ class CampusStore extends ChangeNotifier {
           ),
         )
         .toList();
-    final prefs = Json.from(json['settings'] as Map)..remove('lock');
+    final prefs = Json.from(json['settings'] as Map)
+      ..remove('lock')
+      ..remove('pinHash');
     final ids = <int, Item>{for (final i in restored) i.id: i};
     if (ids.length != restored.length ||
         (prefs['active'] != 0 && ids[prefs['active']]?.type != 'semester')) {

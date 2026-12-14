@@ -181,8 +181,15 @@ class _CampusHomeState extends State<CampusHome> {
     if (store.settings['onboarded'] != true) {
       return Onboarding(reminders: widget.reminders);
     }
-    locked ??= ['bio', 'device'].contains(store.settings['lock']);
+    locked ??= ['bio', 'device', 'pin'].contains(store.settings['lock']);
     if (locked == true) {
+      if (store.settings['lock'] == 'pin') {
+        return PinLockScreen(
+          expectedHash: store.settings['pinHash'] as String? ?? '',
+          onUnlock: () => setState(() => locked = false),
+          onBiometric: authBusy ? null : () => unlock(c),
+        );
+      }
       return Scaffold(
         body: SafeArea(
           child: Center(
@@ -486,6 +493,203 @@ class _OnboardingState extends State<Onboarding> {
             child: Text(c.tr('بازگشت', 'Back')),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+class PinLockScreen extends StatefulWidget {
+  const PinLockScreen({
+    required this.expectedHash,
+    required this.onUnlock,
+    this.onBiometric,
+    super.key,
+  });
+  final String expectedHash;
+  final VoidCallback onUnlock;
+  final VoidCallback? onBiometric;
+
+  @override
+  State<PinLockScreen> createState() => _PinLockScreenState();
+}
+
+class _PinLockScreenState extends State<PinLockScreen> {
+  String entered = '';
+  bool wrong = false;
+
+  void pressDigit(String digit) {
+    if (entered.length >= 4) return;
+    final next = '$entered$digit';
+    if (next.length < 4) {
+      setState(() {
+        entered = next;
+        wrong = false;
+      });
+      return;
+    }
+    if (hashPin(next) == widget.expectedHash) {
+      widget.onUnlock();
+    } else {
+      setState(() {
+        entered = '';
+        wrong = true;
+      });
+    }
+  }
+
+  void backspace() {
+    if (entered.isEmpty) return;
+    setState(() {
+      entered = entered.substring(0, entered.length - 1);
+      wrong = false;
+    });
+  }
+
+  Widget _keyButton(BuildContext c, String label, VoidCallback onTap) =>
+      SizedBox(
+        width: 72,
+        height: 58,
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            padding: EdgeInsets.zero,
+          ),
+          onPressed: onTap,
+          child: Text(
+            c.num(label),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext c) {
+    final errorColor = Theme.of(c).colorScheme.error;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CampusLogo(size: 84),
+                  const SizedBox(height: 14),
+                  Text(
+                    c.tr('ورود به کمپس‌لایف', 'Unlock CampusLife'),
+                    style: Theme.of(c).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 4),
+                  Small(
+                    wrong
+                        ? c.tr('پین نادرست است. دوباره تلاش کنید.', 'Incorrect PIN. Try again.')
+                        : c.tr('پین ۴ رقمی را وارد کنید', 'Enter 4-digit PIN'),
+                    color: wrong ? errorColor : null,
+                  ),
+                  const SizedBox(height: 18),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 14,
+                      children: [
+                        for (var i = 0; i < 4; i++)
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 140),
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: wrong
+                                  ? errorColor.withValues(alpha: .25)
+                                  : i < entered.length
+                                  ? c.blue
+                                  : Colors.transparent,
+                              border: Border.all(
+                                color: wrong
+                                    ? errorColor
+                                    : i < entered.length
+                                    ? c.blue
+                                    : c.border,
+                                width: 1.8,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Column(
+                      spacing: 10,
+                      children: [
+                        for (final row in const [
+                          ['1', '2', '3'],
+                          ['4', '5', '6'],
+                          ['7', '8', '9'],
+                        ])
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            spacing: 12,
+                            children: [
+                              for (final d in row)
+                                _keyButton(c, d, () => pressDigit(d)),
+                            ],
+                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 12,
+                          children: [
+                            SizedBox(
+                              width: 72,
+                              height: 58,
+                              child: IconButton(
+                                tooltip: c.tr('پاک کردن', 'Clear'),
+                                onPressed: entered.isEmpty
+                                    ? null
+                                    : () => setState(() {
+                                        entered = '';
+                                        wrong = false;
+                                      }),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ),
+                            _keyButton(c, '0', () => pressDigit('0')),
+                            SizedBox(
+                              width: 72,
+                              height: 58,
+                              child: IconButton(
+                                tooltip: c.tr('حذف رقم', 'Backspace'),
+                                onPressed: entered.isEmpty ? null : backspace,
+                                icon: const Icon(Icons.backspace_outlined),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.onBiometric != null) ...[
+                    const SizedBox(height: 14),
+                    TextButton.icon(
+                      onPressed: widget.onBiometric,
+                      icon: const Icon(Icons.fingerprint),
+                      label: Text(
+                        c.tr('ورود با اثر انگشت', 'Use biometrics'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

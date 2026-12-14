@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../data/store.dart';
 import 'academic.dart';
 import 'calendar_grid.dart';
 import 'common.dart';
@@ -186,6 +187,34 @@ class ProfilePage extends StatelessWidget {
             Panel(
               child: Column(
                 children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(Icons.dialpad_outlined, color: c.blue),
+                    title: Text(c.tr('قفل با پین ۴ رقمی', '4-digit PIN lock')),
+                    value: lock == 'pin',
+                    onChanged: (enabled) async {
+                      if (!enabled) {
+                        await store.updateSettings({
+                          'lock': 'off',
+                          'pinHash': null,
+                        });
+                        return;
+                      }
+                      final pin = await _pickPin(c);
+                      if (pin != null && c.mounted) {
+                        await store.updateSettings({
+                          'lock': 'pin',
+                          'pinHash': hashPin(pin),
+                        });
+                        if (c.mounted) {
+                          message(
+                            c,
+                            c.tr('قفل پین ۴ رقمی فعال شد.', '4-digit PIN lock enabled.'),
+                          );
+                        }
+                      }
+                    },
+                  ),
                   _lockRow(
                     c,
                     lock,
@@ -223,7 +252,7 @@ class ProfilePage extends StatelessWidget {
     onChanged: (enabled) async {
       final store = c.campus;
       if (!enabled) {
-        await store.updateSettings({'lock': 'off'});
+        await store.updateSettings({'lock': 'off', 'pinHash': null});
         return;
       }
       try {
@@ -248,7 +277,7 @@ class ProfilePage extends StatelessWidget {
           ),
           biometricOnly: mode == 'bio',
         )) {
-          await store.updateSettings({'lock': mode});
+          await store.updateSettings({'lock': mode, 'pinHash': null});
         }
       } catch (_) {
         if (c.mounted) {
@@ -263,6 +292,87 @@ class ProfilePage extends StatelessWidget {
       }
     },
   );
+
+  Future<String?> _pickPin(BuildContext c) async {
+    final first = TextEditingController();
+    final confirmPin = TextEditingController();
+    String? error;
+    final result = await showDialog<String>(
+      context: c,
+      builder: (dialog) => StatefulBuilder(
+        builder: (d, setDialogState) => AlertDialog(
+          title: Text(c.tr('تنظیم پین ۴ رقمی', 'Set 4-digit PIN')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: first,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 4,
+                decoration: InputDecoration(
+                  labelText: c.tr('پین ۴ رقمی', '4-digit PIN'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: confirmPin,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 4,
+                decoration: InputDecoration(
+                  labelText: c.tr('تکرار پین', 'Confirm PIN'),
+                ),
+              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Small(
+                    error!,
+                    color: Theme.of(d).colorScheme.error,
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(c.tr('انصراف', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final a = first.text.trim();
+                final b = confirmPin.text.trim();
+                if (!RegExp(r'^\d{4}$').hasMatch(a)) {
+                  setDialogState(
+                    () => error = c.tr(
+                      'پین باید دقیقاً ۴ رقم باشد.',
+                      'PIN must be 4 digits.',
+                    ),
+                  );
+                  return;
+                }
+                if (a != b) {
+                  setDialogState(
+                    () => error = c.tr(
+                      'پین‌ها با هم مطابقت ندارند.',
+                      'PINs do not match.',
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(dialog, a);
+              },
+              child: Text(c.tr('ذخیره', 'Save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    first.dispose();
+    confirmPin.dispose();
+    return result;
+  }
 
   Widget _option(
     BuildContext c,
