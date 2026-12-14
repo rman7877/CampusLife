@@ -295,7 +295,18 @@ class _ItemEditorState extends State<ItemEditor> {
                     child: Text(e.title(c.fa), overflow: TextOverflow.ellipsis),
                   ),
               ],
-              onChanged: (value) => course = value,
+              onChanged: (value) => setState(() {
+                final oldDefault = c.campus.byId(course ?? -1)?.text('location') ?? '';
+                course = value;
+                if (type == 'session' && widget.item == null) {
+                  final loc = fields['location'];
+                  final nextDefault = c.campus.byId(value ?? -1)?.text('location') ?? '';
+                  if (loc != null &&
+                      (loc.text.trim().isEmpty || loc.text.trim() == oldDefault)) {
+                    loc.text = nextDefault;
+                  }
+                }
+              }),
             ),
             const SizedBox(height: 12),
           ],
@@ -316,7 +327,7 @@ class _ItemEditorState extends State<ItemEditor> {
                 for (var i = 1; i <= 6; i++)
                   DropdownMenuItem(value: i, child: Text(c.num(i))),
               ],
-              onChanged: (value) => credits = value ?? credits,
+              onChanged: (value) => setState(() => credits = value ?? credits),
             ),
             const SizedBox(height: 12),
             Heading(c.tr('رنگ درس', 'Course color')),
@@ -359,7 +370,7 @@ class _ItemEditorState extends State<ItemEditor> {
                   for (final i in [6, 7, 1, 2, 3, 4, 5])
                     DropdownMenuItem(value: i, child: Text(weekdayLabel(c, i))),
                 ],
-                onChanged: (v) => weekday = v ?? weekday,
+                onChanged: (v) => setState(() => weekday = v ?? weekday),
               )
             else
               dateRow(c, c.tr('تاریخ کلاس', 'Class date')),
@@ -423,13 +434,14 @@ class _ItemEditorState extends State<ItemEditor> {
               ),
             if (type == 'quiz' || type == 'exam') ...[
               field(c, 'topics', c.tr('محدودهٔ مطالب', 'Topics')),
+              field(c, 'seat', c.tr('شماره صندلی', 'Seat number')),
               if (type == 'exam')
                 DropdownButtonFormField<String>(
                   initialValue: data['examType'] as String? ?? 'midterm',
                   decoration: InputDecoration(
                     labelText: c.tr('نوع آزمون', 'Exam type'),
                   ),
-                  onChanged: (v) => data['examType'] = v,
+                  onChanged: (v) => setState(() => data['examType'] = v),
                   items: [
                     DropdownMenuItem(
                       value: 'midterm',
@@ -456,7 +468,7 @@ class _ItemEditorState extends State<ItemEditor> {
                       child: Text(eventCategory(c, key)),
                     ),
                 ],
-                onChanged: (value) => data['category'] = value,
+                onChanged: (value) => setState(() => data['category'] = value),
               ),
               const SizedBox(height: 12),
               field(c, 'organizer', c.tr('برگزارکننده', 'Organizer')),
@@ -510,13 +522,13 @@ class _ItemEditorState extends State<ItemEditor> {
                 decoration: InputDecoration(
                   labelText: c.tr('زمان یادآوری پیش از موعد', 'Remind before'),
                 ),
-                onChanged: (v) {
+                onChanged: (v) => setState(() {
                   if (v == 0) {
                     data.remove('minutes');
                   } else {
                     data['minutes'] = v;
                   }
-                },
+                }),
                 items: [
                   DropdownMenuItem(
                     value: 0,

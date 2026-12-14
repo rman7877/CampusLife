@@ -879,21 +879,73 @@ class ActivityPage extends StatelessWidget {
               Small(
                 '${dateLabel(c, item.deadline, year: true)} • ${c.num(timeLabel(item.deadline.hour * 60 + item.deadline.minute))}',
               ),
-              if (item.type == 'event')
-                CampusBadge(
-                  eventCategory(c, item.text('category')),
-                  kindColor(item.type),
+              if (item.type == 'event' || item.type == 'exam') ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (item.type == 'event')
+                      CampusBadge(
+                        eventCategory(c, item.text('category')),
+                        kindColor(item.type),
+                      ),
+                    if (item.type == 'exam')
+                      CampusBadge(
+                        item.text('examType') == 'final'
+                            ? c.tr('پایان‌ترم', 'Final')
+                            : c.tr('میان‌ترم', 'Midterm'),
+                        kindColor(item.type),
+                      ),
+                  ],
                 ),
-              for (final key in [
-                'location',
-                'organizer',
-                'description',
-                'topics',
+              ],
+              for (final (icon, label, value) in [
+                (
+                  Icons.location_on_outlined,
+                  c.tr('مکان', 'Location'),
+                  item.text('location'),
+                ),
+                (
+                  Icons.event_seat_outlined,
+                  c.tr('شماره صندلی', 'Seat'),
+                  item.text('seat'),
+                ),
+                (
+                  Icons.groups_outlined,
+                  c.tr('برگزارکننده', 'Organizer'),
+                  item.text('organizer'),
+                ),
+                (
+                  Icons.menu_book_outlined,
+                  c.tr('محدودهٔ مطالب', 'Topics'),
+                  item.text('topics'),
+                ),
+                (
+                  Icons.notes_outlined,
+                  c.tr('توضیحات', 'Description'),
+                  item.text('description'),
+                ),
               ])
-                if (item.text(key).isNotEmpty)
+                if (value.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Text(item.text(key)),
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        Icon(icon, size: 17, color: c.muted),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Small(label),
+                              Text(value),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
             ],
           ),
