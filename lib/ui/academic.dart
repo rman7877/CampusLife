@@ -182,9 +182,15 @@ class _CourseListState extends State<CourseList> {
 }
 
 class SessionCard extends StatelessWidget {
-  const SessionCard(this.session, {this.short = false, super.key});
+  const SessionCard(
+    this.session, {
+    this.short = false,
+    this.conflict = false,
+    super.key,
+  });
   final Item session;
   final bool short;
+  final bool conflict;
   @override
   Widget build(BuildContext c) {
     final course = c.campus.byId(session.number('course'));
@@ -235,15 +241,16 @@ class SessionCard extends StatelessWidget {
               ),
             ),
       child: MarkedRow(
-        color: courseColor(course),
+        color: conflict ? Theme.of(c).colorScheme.error : courseColor(course),
         title: course.title(c.fa),
         subtitle: [
           session.text('location'),
           course.text('instructor'),
         ].where((s) => s.isNotEmpty).join(' • '),
+        foot: conflict ? c.tr('تداخل زمانی', 'Schedule conflict') : '',
         trailing: CampusBadge(
           short ? start : '$start – $end',
-          courseColor(course),
+          conflict ? Theme.of(c).colorScheme.error : courseColor(course),
         ),
       ),
     );
@@ -271,16 +278,36 @@ class _TimetableState extends State<Timetable> {
       ..sort(
         (a, b) => a.number('startMinute').compareTo(b.number('startMinute')),
       );
+    final conflicts = <int>{};
+    for (var i = 0; i < sessions.length; i++) {
+      for (var j = i + 1; j < sessions.length; j++) {
+        final aStart = sessions[i].number('startMinute');
+        final aEnd = sessions[i].number('endMinute');
+        final bStart = sessions[j].number('startMinute');
+        final bEnd = sessions[j].number('endMinute');
+        if (aStart < bEnd && bStart < aEnd) {
+          conflicts.add(sessions[i].id);
+          conflicts.add(sessions[j].id);
+        }
+      }
+    }
     final now = DateTime.now();
     final current = now.hour * 60 + now.minute;
     final today = DateUtils.isSameDay(active, now);
     final next = sessions.indexWhere((s) => s.number('startMinute') > current);
+    final errorColor = Theme.of(c).colorScheme.error;
     return Column(
       children: [
         TopBar(
           c.tr('برنامه هفتگی', 'Timetable'),
           store.byId(store.activeId)?.title(c.fa) ?? '',
           actions: [
+            if (!today)
+              IconButton(
+                onPressed: () => setState(() => active = dayOnly(DateTime.now())),
+                tooltip: c.tr('امروز', 'Today'),
+                icon: const Icon(Icons.today_outlined),
+              ),
             IconButton(
               onPressed: store.courses.isEmpty
                   ? null
@@ -300,7 +327,7 @@ class _TimetableState extends State<Timetable> {
             Options(
               labels: [
                 for (var i = 0; i < 7; i++)
-                  weekdayLabel(c, daysFrom(start, i).weekday),
+                  weekdayCompact(c, daysFrom(start, i).weekday),
               ],
               value: (active.weekday - first + 7) % 7,
               onChange: (i) => setState(() => active = daysFrom(start, i)),
@@ -312,6 +339,32 @@ class _TimetableState extends State<Timetable> {
               previous: () => setState(() => active = daysFrom(active, -7)),
               next: () => setState(() => active = daysFrom(active, 7)),
             ),
+            if (conflicts.isNotEmpty)
+              Panel(
+                color: Color.alphaBlend(
+                  errorColor.withValues(alpha: .08),
+                  c.card,
+                ),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Icon(Icons.warning_amber_rounded, color: errorColor, size: 20),
+                    Expanded(
+                      child: Text(
+                        c.tr(
+                          'تداخل زمانی بین برخی کلاس‌های این روز وجود دارد.',
+                          'Some classes overlap on this day.',
+                        ),
+                        style: TextStyle(
+                          color: errorColor,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (sessions.isEmpty)
               EmptyState(
                 c.tr(
@@ -321,7 +374,10 @@ class _TimetableState extends State<Timetable> {
               ),
             for (var i = 0; i < sessions.length; i++) ...[
               if (today && i == next) _now(c, current),
-              SessionCard(sessions[i]),
+              SessionCard(
+                sessions[i],
+                conflict: conflicts.contains(sessions[i].id),
+              ),
             ],
             if (today && sessions.isNotEmpty && next == -1) _now(c, current),
           ]),

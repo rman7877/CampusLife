@@ -64,6 +64,13 @@ String weekdayLabel(BuildContext c, int weekday, {bool short = false}) {
   return names[weekday - 1];
 }
 
+String weekdayCompact(BuildContext c, int weekday) {
+  final names = c.fa
+      ? ['۲شنبه', '۳شنبه', '۴شنبه', '۵شنبه', 'جمعه', 'شنبه', '۱شنبه']
+      : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return names[weekday - 1];
+}
+
 const kindIcons = {
   'assignment': Icons.assignment_outlined,
   'project': Icons.account_tree_outlined,
